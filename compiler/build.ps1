@@ -20,7 +20,9 @@ $core = @(
   "src/ir/ir.cpp",
   "src/ir/lower.cpp",
   "src/codegen/x64/codegen.cpp",
+  "src/codegen/x86/codegen.cpp",
   "src/link/pe/pe_writer.cpp",
+  "src/link/elf/elf32_writer.cpp",
   "src/link/pe/efi_writer.cpp",
   "src/link/elf/elf_writer.cpp"
 )

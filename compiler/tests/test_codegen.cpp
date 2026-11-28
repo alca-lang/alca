@@ -8,6 +8,8 @@
 #include "ir/ir.h"
 #include "ir/lower.h"
 #include "codegen/x64/codegen.h"
+#include "codegen/x86/codegen.h"
+#include "link/elf/elf32_writer.h"
 #include "link/pe/pe_writer.h"
 #include "link/elf/elf_writer.h"
 #include <filesystem>
@@ -437,6 +439,28 @@ MT_TEST(codegen, operator_overload_execution) {
     MT_CHECK_EQ(_pclose(pipe), 0);
     MT_CHECK(runOut.find("OP_OK") != std::string::npos);
 #endif
+}
+
+MT_TEST(codegen, x86_32_elf_output) {
+    ensureBuildDir();
+    std::string source = "func main() { println(\"X32\") }\n";
+    auto lex = std::make_unique<lexer::Lexer>(source);
+    parser::Parser p(std::move(lex));
+    auto astProg = p.parseProgram();
+    MT_CHECK_EQ(p.syntaxErrors().size(), 0u);
+    typecheck::Checker tc("x32.al", source);
+    auto errs = tc.check(astProg);
+    MT_CHECK_EQ(errs.size(), 0u);
+    auto irRes = ir::lower(astProg, tc);
+    MT_CHECK(irRes.ok());
+    codegen::x86::CodeGenerator32 cg;
+    auto art = cg.generate(*irRes.program);
+    MT_CHECK_EQ(link::elf32::linkELF32(art, "compiler/build_bin/x32.elf"), true);
+    std::ifstream in("compiler/build_bin/x32.elf", std::ios::binary);
+    unsigned char h[20] = {};
+    in.read(reinterpret_cast<char*>(h), sizeof(h));
+    MT_CHECK_EQ(h[4], 1);                     // ELFCLASS32
+    MT_CHECK_EQ(static_cast<int>(h[18]), 3);  // EM_386
 }
 
 MT_TEST(codegen, x64_full_features_link) {

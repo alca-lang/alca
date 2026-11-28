@@ -24,6 +24,8 @@
 #include "link/elf/elf_writer.h"
 #include "link/pe/pe_writer.h"
 #include "link/pe/efi_writer.h"
+#include "codegen/x86/codegen.h"
+#include "link/elf/elf32_writer.h"
 #include "parser/parser.h"
 #include "token/token.h"
 #include "typecheck/typecheck.h"
@@ -370,6 +372,20 @@ int handleBuild(const std::vector<std::string>& args) {
     bool isRawBin = (target.find("raw") != std::string::npos || target.find("bin") != std::string::npos);
 
     ulang::codegen::x64::ABI abi = (isWin || isEfi) ? ulang::codegen::x64::ABI::Win64 : ulang::codegen::x64::ABI::SysV;
+    bool is32 = (arch.find("x86_32") != std::string::npos || arch.find("i386") != std::string::npos ||
+                 target.find("x86_32") != std::string::npos || target.find("i386") != std::string::npos);
+    if (is32 && !isWin && !isEfi) {
+        ulang::codegen::x86::CodeGenerator32 cg32;
+        auto art32 = cg32.generate(*irRes.program);
+        bool ok32 = ulang::link::elf32::linkELF32(art32, outPath);
+        if (!ok32) {
+            std::cerr << "ulang++ build error: failed to write x86-32 ELF '" << outPath << "'\n";
+            return 1;
+        }
+        std::cout << "[OK] compiled " << path << " -> " << outPath << " (x86-32)\n";
+        return 0;
+    }
+
     ulang::codegen::x64::CodeGenerator cg(abi);
     auto art = cg.generate(*irRes.program);
 
