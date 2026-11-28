@@ -304,13 +304,45 @@ internal sealed class SetupForm : Form
             using (var img = Image.FromStream(stream))
             using (var bmp = new Bitmap(img, new Size(256, 256)))
             {
-                IntPtr h = bmp.GetHicon();
-                using (var icon = Icon.FromHandle(h))
-                using (var fs = File.Create(path))
+                // White silhouette on transparent background: dark pixels become
+                // opaque white, light pixels (background and letter cutouts)
+                // become fully transparent.
+                for (int y = 0; y < bmp.Height; y++)
                 {
-                    icon.Save(fs);
+                    for (int x = 0; x < bmp.Width; x++)
+                    {
+                        Color c = bmp.GetPixel(x, y);
+                        int lum = (c.R + c.G + c.B) / 3;
+                        bool transparent = c.A < 128 || lum > 128;
+                        bmp.SetPixel(x, y, transparent
+                            ? Color.FromArgb(0, 255, 255, 255)
+                            : Color.FromArgb(255, 255, 255, 255));
+                    }
                 }
-                DestroyIcon(h);
+
+                // Keep alpha: wrap the converted PNG directly in an ICO
+                // container (supported by Vista+ and by Explorer).
+                using (var pngStream = new MemoryStream())
+                {
+                    bmp.Save(pngStream, System.Drawing.Imaging.ImageFormat.Png);
+                    byte[] png = pngStream.ToArray();
+                    using (var fs = File.Create(path))
+                    using (var bw = new BinaryWriter(fs))
+                    {
+                        bw.Write((ushort)0);
+                        bw.Write((ushort)1);
+                        bw.Write((ushort)1);
+                        bw.Write((byte)0);
+                        bw.Write((byte)0);
+                        bw.Write((byte)0);
+                        bw.Write((byte)0);
+                        bw.Write((ushort)1);
+                        bw.Write((ushort)32);
+                        bw.Write((uint)png.Length);
+                        bw.Write((uint)22);
+                        bw.Write(png);
+                    }
+                }
             }
         }
     }
