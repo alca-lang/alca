@@ -435,6 +435,7 @@ ULANG_API int ulang_main(int argc, char** argv) {
     if (args.empty()) {
         std::cout << "ULang++ Compiler v2.4\n\n";
         std::cerr << "FATAL: no input file\n";
+        std::cerr << "use --help to see more\n";
         return 1;
     }
     const std::string& command = args[0];

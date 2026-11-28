@@ -433,6 +433,7 @@ int main(int argc, char** argv) {
     if (args.empty()) {
         std::cout << "ULang++ Compiler v2.4\n\n";
         std::cerr << "FATAL: no input file\n";
+        std::cerr << "use --help to see more\n";
         return 1;
     }
 

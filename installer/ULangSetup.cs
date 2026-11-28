@@ -374,6 +374,30 @@ internal sealed class SetupForm : Form
             catch (UnauthorizedAccessException) { }
             catch (System.Security.SecurityException) { }
         }
+        // UserChoice overrides class associations. Remove it for every user so
+        // the registered icon actually wins in Explorer.
+        foreach (string sid in Microsoft.Win32.Registry.Users.GetSubKeyNames())
+        {
+            if (!sid.StartsWith("S-1-5-21")) continue;
+            try
+            {
+                using (var ext = Microsoft.Win32.Registry.Users.OpenSubKey(
+                    sid + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.upp", true))
+                {
+                    if (ext == null) continue;
+                    if (ext.OpenSubKey("UserChoice") != null) ext.DeleteSubKeyTree("UserChoice");
+                    if (ext.OpenSubKey("OpenWithProgids") != null)
+                    {
+                        foreach (var name in ext.OpenSubKey("OpenWithProgids").GetValueNames())
+                            ext.OpenSubKey("OpenWithProgids", true).DeleteValue(name, false);
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (System.Security.SecurityException) { }
+            catch (IOException) { }
+        }
+
         // Force Explorer to reload file associations.
         SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
     }
